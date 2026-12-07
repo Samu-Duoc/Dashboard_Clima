@@ -11,12 +11,32 @@ export class ApiError extends Error {
   }
 }
 
+function getErrorDetail(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null || !("detail" in body)) {
+    return undefined;
+  }
+  const detail = body.detail;
+  return typeof detail === "string" ? detail : undefined;
+}
+
+function resolveApiUrl(path: string): string {
+  const [pathname, query] = path.split("?", 2);
+  const suffix = query ? `?${query}` : "";
+  if (pathname === "/api/ejecuciones" || pathname === "/api/logs") {
+    return `/api/monitor-robot/executions${suffix}`;
+  }
+  if (pathname.startsWith("/api/monitor-robot/")) {
+    return `${pathname}${suffix}`;
+  }
+  return `${getApiBaseUrl()}${path}`;
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 12000);
 
   try {
-    const response = await fetch(`${getApiBaseUrl()}${path}`, {
+    const response = await fetch(resolveApiUrl(path), {
       ...init,
       signal: controller.signal,
       cache: "no-store",
@@ -24,7 +44,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     });
 
     if (!response.ok) {
-      throw new ApiError(`La API respondió con HTTP ${response.status}`, response.status);
+      let message = `La API respondió con HTTP ${response.status}`;
+      try {
+        message = getErrorDetail(await response.json()) ?? message;
+      } catch {
+        // Keep the HTTP status message when the response body is not JSON.
+      }
+      throw new ApiError(message, response.status);
     }
     return (await response.json()) as T;
   } catch (error) {

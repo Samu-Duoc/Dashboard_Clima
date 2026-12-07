@@ -21,7 +21,7 @@ type ExecutionResponse = {
   }>;
 };
 
-const PIE_COLORS = ["#22c55e", "#f59e0b", "#ef4444", "#64748b"];
+const PIE_COLORS = ["#15803D", "#A16207", "#B91C1C", "#71717A"];
 
 export default function HomePage() {
   const [climate, setClimate] = useState<ClimateRecord[]>([]);
@@ -122,12 +122,11 @@ export default function HomePage() {
             <div className="chart-wrap">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={temperatureData}>
-                  <defs><linearGradient id="tempFill" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#38bdf8" stopOpacity={0.34}/><stop offset="95%" stopColor="#38bdf8" stopOpacity={0}/></linearGradient></defs>
-                  <CartesianGrid stroke="#26364c" strokeDasharray="3 3" />
-                  <XAxis dataKey="name" tick={{ fill: "#91a4bd", fontSize: 11 }} />
-                  <YAxis tick={{ fill: "#91a4bd", fontSize: 11 }} />
-                  <Tooltip contentStyle={{ background: "#101a29", border: "1px solid #26364c", borderRadius: 10 }} />
-                  <Area type="monotone" dataKey="temperatura" name="Temperatura °C" stroke="#38bdf8" fill="url(#tempFill)" strokeWidth={2.5} />
+                  <CartesianGrid stroke="#D4D4D8" strokeDasharray="3 3" />
+                  <XAxis dataKey="name" tick={{ fill: "#52525B", fontSize: 11 }} />
+                  <YAxis tick={{ fill: "#52525B", fontSize: 11 }} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", color: "#27272A", border: "1px solid #D4D4D8", borderRadius: 10 }} />
+                  <Area type="monotone" dataKey="temperatura" name="Temperatura °C" stroke="#155E75" fill="#D5E5EA" strokeWidth={2.5} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -143,7 +142,7 @@ export default function HomePage() {
                   <Pie data={alertData} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={3}>
                     {alertData.map((entry, index) => <Cell key={entry.name} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
                   </Pie>
-                  <Tooltip contentStyle={{ background: "#101a29", border: "1px solid #26364c", borderRadius: 10 }} />
+                  <Tooltip contentStyle={{ background: "#FFFFFF", color: "#27272A", border: "1px solid #D4D4D8", borderRadius: 10 }} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pie-legend">{alertData.map((item, index) => <span key={item.name}><i style={{ background: PIE_COLORS[index % PIE_COLORS.length] }} />{item.name} · {item.value}</span>)}</div>

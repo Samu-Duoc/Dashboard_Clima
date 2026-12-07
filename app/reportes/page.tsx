@@ -21,12 +21,12 @@ function createPieImage(counts: Map<string, number>) {
   if (!context) return null;
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#111827";
+  context.fillStyle = "#27272A";
   context.font = "bold 22px Arial";
   context.fillText("Distribución por semáforo", 35, 40);
   const entries = Array.from(counts);
   const total = entries.reduce((sum, [, value]) => sum + value, 0);
-  const colors = ["#22c55e", "#f59e0b", "#ef4444", "#64748b"];
+  const colors = ["#15803D", "#A16207", "#B91C1C", "#71717A"];
   let start = -Math.PI / 2;
   const centerX = 230;
   const centerY = 210;
@@ -45,7 +45,7 @@ function createPieImage(counts: Map<string, number>) {
     const y = 155 + index * 42;
     context.fillStyle = colors[index % colors.length];
     context.fillRect(430, y - 14, 18, 18);
-    context.fillStyle = "#1f2937";
+    context.fillStyle = "#3F3F46";
     context.font = "16px Arial";
     context.fillText(`${label}: ${value}`, 460, y);
   });
@@ -60,7 +60,7 @@ function createBarImage(records: ClimateRecord[]) {
   if (!context) return null;
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = "#111827";
+  context.fillStyle = "#27272A";
   context.font = "bold 22px Arial";
   context.fillText("Registros climáticos por ciudad", 35, 40);
   const counts = new Map<string, number>();
@@ -73,7 +73,7 @@ function createBarImage(records: ClimateRecord[]) {
   const chartHeight = 240;
   const chartWidth = 600;
   const slot = chartWidth / entries.length;
-  context.strokeStyle = "#d1d5db";
+  context.strokeStyle = "#D4D4D8";
   context.beginPath();
   context.moveTo(chartLeft, chartBottom);
   context.lineTo(chartLeft + chartWidth, chartBottom);
@@ -81,9 +81,9 @@ function createBarImage(records: ClimateRecord[]) {
   entries.forEach(([label, value], index) => {
     const height = (value / max) * chartHeight;
     const x = chartLeft + index * slot + 10;
-    context.fillStyle = "#38bdf8";
+    context.fillStyle = "#155E75";
     context.fillRect(x, chartBottom - height, Math.max(20, slot - 18), height);
-    context.fillStyle = "#374151";
+    context.fillStyle = "#3F3F46";
     context.font = "11px Arial";
     context.save();
     context.translate(x + 12, chartBottom + 16);

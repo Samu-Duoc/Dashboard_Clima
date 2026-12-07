@@ -12,22 +12,21 @@ import {
   Network,
   ScrollText,
   Moon,
-  Sun,
   Radio,
+  Sun,
   ChevronLeft,
   ChevronRight,
   Bot,
 } from "lucide-react";
-import MiniAgentWidget from "@/src/components/dashboard/MiniAgentWidget";
 
 const navigation = [
   { href: "/", label: "Inicio", icon: LayoutDashboard },
   { href: "/logs", label: "Logs", icon: ScrollText },
   { href: "/api-status", label: "Verificación API", icon: Network },
   { href: "/ejecuciones", label: "Ejecuciones", icon: Activity },
-  { href: "/mini-agente", label: "Mini Agente", icon: Bot },
   { href: "/reportes", label: "Excel y reportes", icon: FileSpreadsheet },
   { href: "/zonas", label: "Análisis por zona", icon: MapPinned },
+  { href: "/monitor-robot", label: "Mini Agente", icon: Bot },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -37,7 +36,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [light, setLight] = useState(true);
 
   return (
-    <div className={light ? "app-shell app-light" : "app-shell"}>
+    <div className={`app-shell${light ? " app-light" : ""}`}>
       <aside className={`sidebar ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "sidebar-mobile-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><Radio size={21} /></div>
@@ -74,7 +73,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <strong>{navigation.find((item) => item.href === "/" ? pathname === "/" : pathname.startsWith(item.href))?.label ?? "MeteoStream"}</strong>
           </div>
           <div className="topbar-actions">
-            <button className="icon-button" onClick={() => setLight((value) => !value)} aria-label="Cambiar tema">
+            <button className="icon-button" onClick={() => setLight((value) => !value)} aria-label="Cambiar fondo">
               {light ? <Moon size={18} /> : <Sun size={18} />}
             </button>
             <div className="live-status"><span /> API</div>
@@ -82,7 +81,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
         <div className="content">{children}</div>
       </main>
-      <MiniAgentWidget />
     </div>
   );
 }
