@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import DashboardLayout from "@/src/components/layout/DashboardLayout";
-import { MiniAgentProvider } from "@/src/components/dashboard/MiniAgentContext";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -22,9 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} h-full antialiased`}
     >
       <body>
-        <MiniAgentProvider>
-          <DashboardLayout>{children}</DashboardLayout>
-        </MiniAgentProvider>
+        <DashboardLayout>{children}</DashboardLayout>
       </body>
     </html>
   );

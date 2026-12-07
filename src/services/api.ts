@@ -22,7 +22,13 @@ function getErrorDetail(body: unknown): string | undefined {
 function resolveApiUrl(path: string): string {
   const [pathname, query] = path.split("?", 2);
   const suffix = query ? `?${query}` : "";
-  if (pathname === "/api/ejecuciones" || pathname === "/api/logs") {
+  if (pathname === "/api/ejecuciones/resumen") {
+    return `/api/monitor-robot/executions/resumen${suffix}`;
+  }
+  if (pathname === "/api/logs") {
+    return `/api/monitor-robot/logs${suffix}`;
+  }
+  if (pathname === "/api/ejecuciones") {
     return `/api/monitor-robot/executions${suffix}`;
   }
   if (

@@ -5,6 +5,7 @@ import { Area, AreaChart, CartesianGrid, Pie, PieChart, ResponsiveContainer, Too
 import { Activity, AlertTriangle, CloudSun, RadioTower, RefreshCw, Server, Thermometer } from "lucide-react";
 import { apiFetch, normalizeText } from "@/src/services/api";
 import type { ClimateRecord, EarthquakeRecord } from "@/src/types/meteorology";
+import ExecutionSummary from "@/src/components/dashboard/ExecutionSummary";
 
 type ClimateResponse = { total: number; datos: ClimateRecord[] };
 type EarthquakeResponse = { total: number; datos: EarthquakeRecord[] };
@@ -87,14 +88,15 @@ export default function HomePage() {
     <div className="page">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">MONITOREO EN TIEMPO REAL</p>
-          <h1>Resumen general</h1>
+          <p className="eyebrow">CENTRO DE MONITOREO</p>
+          <h1>Centro de Monitoreo</h1>
         </div>
         <button className="primary-button" onClick={() => void load()} disabled={loading}>
           <RefreshCw size={16} className={loading ? "spin" : ""} /> Actualizar
         </button>
       </div>
 
+      <ExecutionSummary />
       {error && <div className="error-banner"><AlertTriangle size={18} /><div><strong>FastAPI no disponible</strong><span>{error}</span></div></div>}
 
       <section className="stats-grid">

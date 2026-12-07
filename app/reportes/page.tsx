@@ -94,12 +94,20 @@ function createBarImage(records: ClimateRecord[]) {
   return canvas.toDataURL("image/png").split(",")[1];
 }
 
-export default function ReportsPage() {
+export default function ReportsPage({ embedded = false, period, onPeriodChange, onPrepared }: {
+  embedded?: boolean;
+  period?: { from: string; to: string };
+  onPeriodChange?: (from: string, to: string) => void;
+  onPrepared?: (file: Blob, filename: string) => void;
+}) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  const reportFrom = period?.from ?? from;
+  const reportTo = period?.to ?? to;
 
   useEffect(() => {
     const task = window.setTimeout(() => {
@@ -113,7 +121,7 @@ export default function ReportsPage() {
   }, []);
 
   async function generateReport() {
-    if (from && to && from > to) {
+    if (reportFrom && reportTo && reportFrom > reportTo) {
       setError("La fecha inicial no puede ser posterior a la fecha final.");
       return;
     }
@@ -121,8 +129,8 @@ export default function ReportsPage() {
     setError("");
     setMessage("");
     try {
-      const fechaDesde = `${from}T00:00:00Z`;
-      const fechaHasta = `${to}T23:59:59Z`;
+      const fechaDesde = `${reportFrom}T00:00:00Z`;
+      const fechaHasta = `${reportTo}T23:59:59Z`;
       const [climateResult, earthquakeResult] = await Promise.all([
         apiFetch<ClimateResponse>(`/api/clima/rango?fecha_desde=${encodeURIComponent(fechaDesde)}&fecha_hasta=${encodeURIComponent(fechaHasta)}`),
         apiFetch<EarthquakeResponse>(`/api/sismos/rango?fecha_desde=${encodeURIComponent(fechaDesde)}&fecha_hasta=${encodeURIComponent(fechaHasta)}`),
@@ -186,9 +194,11 @@ export default function ReportsPage() {
 
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const filename = `MeteoStream_Reporte_${reportTo}.xlsx`;
+      onPrepared?.(blob, filename);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = `MeteoStream_Reporte_${to}.xlsx`;
+      link.download = filename;
       link.click();
       URL.revokeObjectURL(link.href);
       setMessage("Reporte generado y descargado.");
@@ -201,7 +211,7 @@ export default function ReportsPage() {
 
   return (
     <div className="page">
-      <div className="page-heading"><div><p className="eyebrow">EXPORTACIÓN</p><h1>Excel y reportes</h1></div></div>
+      {!embedded && <div className="page-heading"><div><p className="eyebrow">EXPORTACIÓN</p><h1>Excel y reportes</h1></div></div>}
       {error && <div className="error-banner"><AlertTriangle size={18} /><div><strong>Error al generar</strong><span>{error}</span></div></div>}
       {message && <div className="info-banner"><FileSpreadsheet size={18} /><span>{message}</span></div>}
       <section className="report-layout">
@@ -212,8 +222,8 @@ export default function ReportsPage() {
               <span>Desde</span>
               <input
                 type="date"
-                value={from}
-                onChange={(event) => setFrom(event.target.value)}
+                value={reportFrom}
+                onChange={(event) => period ? onPeriodChange?.(event.target.value, reportTo) : setFrom(event.target.value)}
                 aria-label="Fecha inicial del reporte"
               />
             </label>
@@ -221,13 +231,13 @@ export default function ReportsPage() {
               <span>Hasta</span>
               <input
                 type="date"
-                value={to}
-                onChange={(event) => setTo(event.target.value)}
+                value={reportTo}
+                onChange={(event) => period ? onPeriodChange?.(reportFrom, event.target.value) : setTo(event.target.value)}
                 aria-label="Fecha final del reporte"
               />
             </label>
           </div>
-          <button className="primary-button full-button" onClick={() => void generateReport()} disabled={loading || !from || !to}><Download size={17} />{loading ? "Generando…" : "Generar y descargar Excel"}</button>
+          <button className="primary-button full-button" onClick={() => void generateReport()} disabled={loading || !reportFrom || !reportTo}><Download size={17} />{loading ? "Generando…" : "Generar y descargar Excel"}</button>
         </article>
         <article className="panel report-preview">
           <div className="preview-icon"><FileSpreadsheet size={32} /></div>

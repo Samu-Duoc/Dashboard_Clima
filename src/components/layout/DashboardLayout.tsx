@@ -4,39 +4,29 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  Activity,
-  FileSpreadsheet,
+  Bot,
   LayoutDashboard,
   MapPinned,
   Menu,
   Network,
-  ScrollText,
-  Moon,
   Radio,
-  Sun,
   ChevronLeft,
   ChevronRight,
-  Bot,
 } from "lucide-react";
 
 const navigation = [
   { href: "/", label: "Inicio", icon: LayoutDashboard },
-  { href: "/logs", label: "Logs", icon: ScrollText },
-  { href: "/api-status", label: "Verificación API", icon: Network },
-  { href: "/ejecuciones", label: "Ejecuciones", icon: Activity },
-  { href: "/reportes", label: "Excel y reportes", icon: FileSpreadsheet },
   { href: "/zonas", label: "Análisis por zona", icon: MapPinned },
   { href: "/monitor-robot", label: "Mini Agente", icon: Bot },
+  { href: "/api-status", label: "Verificación API", icon: Network },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [light, setLight] = useState(true);
-
   return (
-    <div className={`app-shell${light ? " app-light" : ""}`}>
+    <div className="app-shell app-light">
       <aside className={`sidebar ${collapsed ? "sidebar-collapsed" : ""} ${mobileOpen ? "sidebar-mobile-open" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><Radio size={21} /></div>
@@ -69,13 +59,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <header className="topbar">
           <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menú"><Menu size={20} /></button>
           <div className="topbar-context">
-            <span>SISTEMA DE MONITOREO RPA</span>
+            <span>METEOSTREAM CLIMA CHILE</span>
             <strong>{navigation.find((item) => item.href === "/" ? pathname === "/" : pathname.startsWith(item.href))?.label ?? "MeteoStream"}</strong>
           </div>
           <div className="topbar-actions">
-            <button className="icon-button" onClick={() => setLight((value) => !value)} aria-label="Cambiar fondo">
-              {light ? <Moon size={18} /> : <Sun size={18} />}
-            </button>
             <div className="live-status"><span /> API</div>
           </div>
         </header>

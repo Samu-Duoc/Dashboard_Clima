@@ -82,16 +82,13 @@ export default function ZonesPage() {
     <div className="page">
       <div className="page-heading"><div><p className="eyebrow">ANÁLISIS GEOGRÁFICO</p><h1>Zonas</h1></div></div>
       {error && <div className="error-banner"><AlertTriangle size={18} /><div><strong>Error de consulta</strong><span>{error}</span></div></div>}
-      <section className="zone-layout zone-layout-filter">
-        <aside className="panel zone-selector">
-          <label className="zone-filter-label">
-            <span>Filtrar por zona</span>
-            <select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={loading && !cities.length}>
-              <option value="">Seleccione una zona</option>
-              {cities.map((city) => <option key={city} value={city}>{normalizeText(city)}</option>)}
-            </select>
-          </label>
-        </aside>
+      <section className="zone-workspace">
+        <div className="zone-filter-toolbar">
+          <span>Filtrar por zona</span>
+          <div className="zone-filter-buttons" role="group" aria-label="Filtrar análisis por zona">
+            {cities.map((city) => <button key={city} type="button" className={selected === city ? "zone-filter-button active" : "zone-filter-button"} onClick={() => setSelected(city)} disabled={loading && !cities.length} aria-pressed={selected === city}>{normalizeText(city)}</button>)}
+          </div>
+        </div>
         <div className="zone-content">
           {loading ? <div className="panel loading-panel">Consultando datos reales…</div> : latest ? (
             <>
