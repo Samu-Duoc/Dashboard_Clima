@@ -25,6 +25,17 @@ function resolveApiUrl(path: string): string {
   if (pathname === "/api/ejecuciones" || pathname === "/api/logs") {
     return `/api/monitor-robot/executions${suffix}`;
   }
+  if (
+    pathname === "/api/clima" ||
+    pathname.startsWith("/api/clima/") ||
+    pathname === "/api/sismos" ||
+    pathname.startsWith("/api/sismos/")
+  ) {
+    return `${pathname}${suffix}`;
+  }
+  if (pathname === "/health") {
+    return `/api/health${suffix}`;
+  }
   if (pathname.startsWith("/api/monitor-robot/")) {
     return `${pathname}${suffix}`;
   }
