@@ -135,7 +135,7 @@ export type SupervisorEventsResponse = {
 };
 
 export function getSupervisorState(): Promise<SupervisorState> {
-  return apiFetch<SupervisorState>("/api/robot/supervisor/estado");
+  return apiFetch<SupervisorState>("/api/monitor-robot/supervisor/estado");
 }
 
 export function getSupervisorEvents(limit = 30): Promise<SupervisorEventsResponse> {

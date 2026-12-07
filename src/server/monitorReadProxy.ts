@@ -1,6 +1,7 @@
 export async function proxyMonitorRead(
   request: Request,
   backendPath: string,
+  failureDetail = "No fue posible consultar el resumen público en FastAPI.",
 ): Promise<Response> {
   const baseUrl =
     process.env.API_BASE_URL ??
@@ -28,7 +29,7 @@ export async function proxyMonitorRead(
     });
   } catch {
     return Response.json(
-      { detail: "No fue posible consultar el resumen público en FastAPI." },
+      { detail: failureDetail },
       { status: 502 },
     );
   }
