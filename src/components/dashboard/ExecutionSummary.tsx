@@ -76,7 +76,7 @@ export default function ExecutionSummary() {
           <div className="empty-state">No hay ejecuciones registradas.</div>
         ) : (
           <dl className="execution-latest-grid">
-            {latestDetails.map(({ label, value, icon: Icon }) => <div key={label}>
+            {latestDetails.map(({ label, value, icon: Icon }) => <div className={label === "ID de ejecución" ? "execution-id-card" : ""} key={label}>
               <span className="execution-detail-icon"><Icon size={18} /></span>
               <span className="execution-detail-copy"><dt>{label}</dt><dd>{value}</dd></span>
             </div>)}

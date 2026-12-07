@@ -60,8 +60,10 @@ export default function MonitoringCenter() {
       </section>
 
       <section className="center-section">
-        <div className="center-section-heading"><div><p className="eyebrow">TRAZABILIDAD</p><h2>Registro de actividad</h2></div></div>
-        <LogsPage embedded />
+        <details className="monitor-history-disclosure">
+          <summary><span>Registro de actividad</span><ChevronDown size={19} aria-hidden="true" /></summary>
+          <div className="monitor-history-panel"><LogsPage embedded /></div>
+        </details>
       </section>
 
       <section className="center-section">
