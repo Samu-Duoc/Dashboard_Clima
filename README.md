@@ -33,31 +33,30 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Mini Agente
 
-The `/monitor-robot` page reads device heartbeat/status, CPU/RAM samples,
-incidents, and the existing execution and job histories from FastAPI. The
-histories remain independent. Configure these server-side environment
-variables locally in `.env.local` or in Vercel Project Settings:
+The `/monitor-robot` page reads only the public, fleet-wide summary from
+`GET /api/monitor-robot/v1/summary`. It contains aggregate device connection
+counts, rounded CPU/RAM averages, and aggregate execution counts. Device counts
+are suppressed when fewer than five devices are provisioned; each CPU/RAM
+average is suppressed when fewer than five devices contribute a value. The
+response does not expose device identifiers, names, timestamps, individual
+samples, incidents, alerts, or execution/job history. Configure the server-side
+API URL locally in `.env.local` or in Vercel Project Settings:
 
 ```text
 API_BASE_URL=<public FastAPI base URL>
-MONITOR_READ_API_TOKEN=<provisioned user credential with monitor:read>
 ```
 
-Do not use a `NEXT_PUBLIC_` prefix for the credential. Next.js route handlers
-forward it to FastAPI as `X-Monitor-User-Token`; browser code only calls the
-same-origin proxy routes. `API_BASE_URL` must be reachable by the server runtime
-(for local development, `http://127.0.0.1:8001`).
+Next.js proxies the public summary through the same-origin
+`/api/monitor-robot/summary` route. `API_BASE_URL` must be reachable by the
+server runtime (for local development, `http://127.0.0.1:8001`). The detailed
+device, metric-history, and incident endpoints remain protected in FastAPI and
+are not used by the public Dashboard. Mini Agent write requests continue to use
+their device credential.
 
-For temporary local testing without credentials, set
-`MONITOR_LOCAL_TEST_MODE=1` in the local Dashboard, FastAPI, and Mini Agent
-environments and use `http://127.0.0.1:8001`. The Dashboard bypass is disabled
-in production and refuses non-loopback HTTP targets; FastAPI independently
-accepts unauthenticated monitor requests only from loopback. Do not enable this
-mode on a publicly reachable API.
-
-CPU/RAM historical samples are stored by accepted heartbeats. Apply the
-versioned additive migration in `Api_clima/database/migrations` before enabling
-that endpoint on a FastAPI deployment.
+CPU/RAM historical samples are still stored by accepted heartbeats and remain
+available only through the protected detail endpoint. Apply the versioned
+additive migration in `Api_clima/database/migrations` before enabling that
+endpoint for an authorized caller.
 
 ## Deploy on Vercel
 
