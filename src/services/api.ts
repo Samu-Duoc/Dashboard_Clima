@@ -151,6 +151,6 @@ export function getSupervisorState(): Promise<SupervisorState> {
 
 export function getSupervisorEvents(limit = 30): Promise<SupervisorEventsResponse> {
   return apiFetch<SupervisorEventsResponse>(
-    `/api/robot/supervisor/eventos?limite=${limit}`
+    `/api/monitor-robot/supervisor/eventos?limite=${limit}`
   );
 }
