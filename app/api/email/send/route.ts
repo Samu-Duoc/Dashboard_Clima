@@ -9,6 +9,11 @@ import {
 import { getEmailAdminSessionExpiresAt } from "@/src/server/emailAdminSession";
 import { getActiveEmailRecipients } from "@/src/server/emailRecipients";
 import {
+  EmailIdempotencyError,
+  type EmailIdempotencyErrorCode,
+  verifyEmailIdempotencyConnection,
+} from "@/src/server/emailSendIdempotency";
+import {
   getEmailPayloadFingerprint,
   markEmailSend,
   reserveEmailSend,
@@ -32,6 +37,25 @@ type ExecutionSnapshot = {
 
 function jsonError(detail: string, status: number) {
   return Response.json({ detail }, { status, headers: noStoreHeaders });
+}
+
+function idempotencyErrorResponse(error: unknown) {
+  const code: EmailIdempotencyErrorCode = error instanceof EmailIdempotencyError
+    ? error.code
+    : "connection-failed";
+  switch (code) {
+    case "configuration-missing":
+    case "configuration-invalid":
+      return jsonError("El control de duplicados no está configurado correctamente en el servidor.", 503);
+    case "credentials-rejected":
+      return jsonError("Upstash rechazó las credenciales del control de duplicados. Revisa la configuración del servidor.", 503);
+    case "command-rejected":
+      return jsonError("Upstash rechazó la operación de idempotencia. El correo no se envió.", 503);
+    case "unexpected-response":
+      return jsonError("Upstash respondió en un formato inesperado. El correo no se envió.", 503);
+    case "connection-failed":
+      return jsonError("No fue posible conectar con Upstash. El correo no se envió.", 503);
+  }
 }
 
 function hasAuthorizedOrigin(request: Request) {
@@ -199,6 +223,12 @@ export async function POST(request: Request) {
     return jsonError("Completa asunto, mensaje, destinatarios y archivo Excel válido.", 400);
   }
 
+  try {
+    await verifyEmailIdempotencyConnection();
+  } catch (error) {
+    return idempotencyErrorResponse(error);
+  }
+
   let activeRecipients;
   try {
     activeRecipients = await getActiveEmailRecipients();
@@ -262,8 +292,8 @@ export async function POST(request: Request) {
     if (!(await reserveEmailSend(fingerprint))) {
       return jsonError("Este mismo envío ya fue iniciado o procesado. Revisa la bandeja antes de volver a intentarlo.", 409);
     }
-  } catch {
-    return jsonError("El control de duplicados no está disponible; no se envió el correo.", 503);
+  } catch (error) {
+    return idempotencyErrorResponse(error);
   }
 
   try {
