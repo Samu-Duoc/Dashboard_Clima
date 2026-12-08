@@ -24,11 +24,11 @@ export default function MonitoringCenter() {
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("METEOSTREAM - Reporte climático y sísmico");
   const [body, setBody] = useState("Estimado/a:\n\nAdjunto el informe solicitado de METEOSTREAM, correspondiente al período seleccionado.\n\nSaludos cordiales,\n\nSistema METEOSTREAM Clima Chile.");
-  const [reports] = useState<HistoricalReport[]>([]);
+  const [reports, setReports] = useState<HistoricalReport[]>([]);
   const [reportsDate, setReportsDate] = useState("");
   const [reportsPage, setReportsPage] = useState(1);
-  const [loadingReports] = useState(false);
-  const [reportsError] = useState("");
+  const [loadingReports, setLoadingReports] = useState(true);
+  const [reportsError, setReportsError] = useState("");
   const reportsDatePicker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -39,12 +39,87 @@ export default function MonitoringCenter() {
     setTo(dateValue(today));
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    async function loadDriveReports() {
+      setLoadingReports(true);
+      setReportsError("");
+      try {
+        const response = await fetch("/api/drive/files", {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        const payload: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof payload.error === "string"
+              ? payload.error
+              : "No fue posible consultar los archivos de Google Drive.";
+          throw new Error(message);
+        }
+        if (
+          typeof payload !== "object" ||
+          payload === null ||
+          !("archivos" in payload) ||
+          !Array.isArray(payload.archivos)
+        ) {
+          throw new Error("La respuesta de Google Drive tiene un formato inválido.");
+        }
+
+        const nextReports = payload.archivos.map((value: unknown) => {
+          if (typeof value !== "object" || value === null) {
+            throw new Error("La respuesta contiene un archivo inválido.");
+          }
+          const file = value as Record<string, unknown>;
+          if (
+            typeof file.id !== "string" ||
+            typeof file.nombre !== "string" ||
+            typeof file.fecha_creacion !== "string"
+          ) {
+            throw new Error("La respuesta contiene metadatos incompletos.");
+          }
+          return {
+            id: file.id,
+            filename: file.nombre,
+            generatedAt: file.fecha_creacion,
+            downloadUrl: "/api/drive/files/" + encodeURIComponent(file.id) + "/download",
+          };
+        });
+        nextReports.sort(
+          (left: HistoricalReport, right: HistoricalReport) =>
+            Date.parse(right.generatedAt) - Date.parse(left.generatedAt),
+        );
+        if (active) {
+          setReports(nextReports);
+          setReportsPage(1);
+        }
+      } catch (caught) {
+        if (active) {
+          setReports([]);
+          setReportsError(
+            caught instanceof Error
+              ? caught.message
+              : "No fue posible consultar los archivos de Google Drive.",
+          );
+        }
+      } finally {
+        if (active) setLoadingReports(false);
+      }
+    }
+    void loadDriveReports();
+    return () => {
+      active = false;
+    };
+  }, []);
   function changePeriod(nextFrom: string, nextTo: string) {
     setFrom(nextFrom);
     setTo(nextTo);
   }
 
-  const visibleReports = useMemo(() => reports.filter((report) => !reportsDate || report.generatedAt.slice(0, 10) === reportsDate), [reports, reportsDate]);
+  const visibleReports = useMemo(() => reports.filter((report) => { if (!reportsDate) return true; const created = new Date(report.generatedAt); return !Number.isNaN(created.getTime()) && dateValue(created) === reportsDate; }), [reports, reportsDate]);
   const reportPageCount = Math.ceil(visibleReports.length / 5);
   const pageReports = visibleReports.slice((reportsPage - 1) * 5, reportsPage * 5);
 
@@ -107,8 +182,8 @@ export default function MonitoringCenter() {
                   <input ref={reportsDatePicker} className="activity-date-native" type="date" value={reportsDate} onChange={(event) => { setReportsDate(event.target.value); setReportsPage(1); }} aria-label="Fecha de generación del reporte" />
                 </span>
               </div>
-              <div className="table-wrap report-history-table-wrap"><table className="data-table report-history-table"><thead><tr><th>Nombre del archivo</th><th>Fecha de generación</th><th>Descarga</th></tr></thead><tbody>
-                {loadingReports ? <tr><td colSpan={3}><div className="report-history-state">Consultando reportes disponibles…</div></td></tr> : reportsError ? <tr><td colSpan={3}><div className="report-history-state error">{reportsError}</div></td></tr> : pageReports.length ? pageReports.map((report) => <tr key={report.id}><td><span className="report-file-name"><FileSpreadsheet size={16} />{report.filename}</span></td><td>{new Date(report.generatedAt).toLocaleString("es-CL")}</td><td><a className="report-download-button" href={report.downloadUrl} aria-label={`Descargar ${report.filename}`} title="Descargar"><Download size={17} /></a></td></tr>) : <tr><td colSpan={3}><div className="report-history-state"><FileSpreadsheet size={20} /><strong>Los reportes estarán disponibles aquí cuando se conecte el servicio.</strong></div></td></tr>}
+              <div className="table-wrap report-history-table-wrap"><table className="data-table report-history-table"><thead><tr><th>Nombre del archivo</th><th>Fecha de creación</th><th>Descarga</th></tr></thead><tbody>
+                {loadingReports ? <tr><td colSpan={3}><div className="report-history-state">Consultando reportes disponibles…</div></td></tr> : reportsError ? <tr><td colSpan={3}><div className="report-history-state error">{reportsError}</div></td></tr> : pageReports.length ? pageReports.map((report) => <tr key={report.id}><td><span className="report-file-name"><FileSpreadsheet size={16} />{report.filename}</span></td><td>{new Date(report.generatedAt).toLocaleString("es-CL")}</td><td><a className="report-download-button" href={report.downloadUrl} aria-label={`Descargar ${report.filename}`} title="Descargar"><Download size={17} /></a></td></tr>) : <tr><td colSpan={3}><div className="report-history-state"><FileSpreadsheet size={20} /><strong>No hay archivos Excel disponibles en Google Drive.</strong></div></td></tr>}
               </tbody></table></div>
               {!loadingReports && !reportsError && reportPageCount > 1 && <div className="list-pagination report-history-pagination"><div><button type="button" onClick={() => setReportsPage((current) => Math.max(1, current - 1))} disabled={reportsPage <= 1}>Anterior</button><span>Página {reportsPage} de {reportPageCount}</span><button type="button" onClick={() => setReportsPage((current) => Math.min(reportPageCount, current + 1))} disabled={reportsPage >= reportPageCount}>Siguiente</button></div></div>}
             </article>

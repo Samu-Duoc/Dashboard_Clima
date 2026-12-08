@@ -17,7 +17,7 @@ import {
 const navigation = [
   { href: "/", label: "Inicio", icon: LayoutDashboard },
   { href: "/zonas", label: "Análisis por zona", icon: MapPinned },
-  { href: "/monitor-robot", label: "Mini Agente", icon: Bot },
+  { href: "/monitor-robot", label: "Centro de Monitoreo", icon: Bot },
   { href: "/api-status", label: "Verificación API", icon: Network },
 ];
 
