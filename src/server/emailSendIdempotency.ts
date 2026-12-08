@@ -83,6 +83,10 @@ function redisKey(fingerprint: string) {
   return `meteostream:email-send:${fingerprint}`;
 }
 
+export async function initializeEmailIdempotencyClient() {
+  return withRedis("initialize", async () => true);
+}
+
 export async function verifyEmailIdempotencyConnection() {
   return withRedis("ping", async (client) => {
     const response = await client.ping();

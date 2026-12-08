@@ -11,6 +11,7 @@ import { getActiveEmailRecipients } from "@/src/server/emailRecipients";
 import {
   EmailIdempotencyError,
   type EmailIdempotencyErrorCode,
+  initializeEmailIdempotencyClient,
   verifyEmailIdempotencyConnection,
 } from "@/src/server/emailSendIdempotency";
 import {
@@ -37,6 +38,22 @@ type ExecutionSnapshot = {
 
 function jsonError(detail: string, status: number) {
   return Response.json({ detail }, { status, headers: noStoreHeaders });
+}
+
+function logEmailStage(
+  stage: string,
+  outcome: "started" | "ok" | "failed" | "duplicate",
+  diagnosticCode?: string,
+) {
+  const entry = {
+    component: "email-send",
+    stage,
+    outcome,
+    runtime: process.env.NEXT_RUNTIME ?? "nodejs-default",
+    ...(diagnosticCode ? { diagnosticCode } : {}),
+  };
+  if (outcome === "failed") console.error("[email-send-diagnostic]", entry);
+  else console.info("[email-send-diagnostic]", entry);
 }
 
 function idempotencyErrorResponse(error: unknown) {
@@ -195,12 +212,19 @@ function getTransport() {
 }
 
 export async function POST(request: Request) {
+  logEmailStage("request", "started");
   if (!hasAuthorizedOrigin(request)) {
+    logEmailStage("origin-validation", "failed", "origin-not-authorized");
     return jsonError("Solicitud de origen no autorizado.", 403);
   }
+  logEmailStage("origin-validation", "ok");
+
+  logEmailStage("session-validation", "started");
   if (getEmailAdminSessionExpiresAt(request) === null) {
+    logEmailStage("session-validation", "failed", "admin-session-invalid-or-expired");
     return jsonError("La sesión administrativa venció. Inicia sesión nuevamente.", 401);
   }
+  logEmailStage("session-validation", "ok");
 
   let payload: unknown;
   try {
@@ -225,34 +249,61 @@ export async function POST(request: Request) {
     typeof message !== "string" || !message.trim() || message.length > 20000 ||
     typeof attachmentId !== "string" || !/^[A-Za-z0-9_-]{5,200}$/.test(attachmentId)
   ) {
+    logEmailStage("payload-validation", "failed", "email-payload-invalid");
     return jsonError("Completa asunto, mensaje, destinatarios y archivo Excel válido.", 400);
   }
+  logEmailStage("payload-validation", "ok");
 
+  logEmailStage("upstash-client-initialization", "started");
+  try {
+    await initializeEmailIdempotencyClient();
+    logEmailStage("upstash-client-initialization", "ok");
+  } catch (error) {
+    const code = error instanceof EmailIdempotencyError ? error.code : "connection-failed";
+    logEmailStage("upstash-client-initialization", "failed", code);
+    return idempotencyErrorResponse(error);
+  }
+
+  logEmailStage("upstash-ping", "started");
   try {
     await verifyEmailIdempotencyConnection();
+    logEmailStage("upstash-ping", "ok");
   } catch (error) {
+    const code = error instanceof EmailIdempotencyError ? error.code : "connection-failed";
+    logEmailStage("upstash-ping", "failed", code);
     return idempotencyErrorResponse(error);
   }
 
   let activeRecipients;
+  logEmailStage("recipient-validation", "started");
   try {
     activeRecipients = await getActiveEmailRecipients();
   } catch {
+    logEmailStage("recipient-validation", "failed", "active-recipient-query-failed");
     return jsonError("No fue posible verificar los destinatarios activos en Neon.", 502);
   }
   const selectedRecipients = recipientIds.map((id) => activeRecipients.find((recipient) => recipient.id === id));
   if (selectedRecipients.some((recipient) => recipient === undefined)) {
+    logEmailStage("recipient-validation", "failed", "selected-recipient-inactive-or-unknown");
     return jsonError("Uno o más destinatarios ya no están activos. Actualiza la lista e inténtalo nuevamente.", 400);
   }
+  logEmailStage("recipient-validation", "ok");
 
   let file;
+  let activeDriveStage = "drive-list";
+  logEmailStage("drive-list", "started");
   try {
     const availableFiles = await listDriveFiles();
+    logEmailStage("drive-list", "ok");
     const selectedMetadata = availableFiles.find((entry) => entry.id === attachmentId);
     if (!selectedMetadata || !isConsolidatedReport(selectedMetadata.nombre)) {
+      logEmailStage("drive-file-selection", "failed", "selected-report-not-in-drive-list");
       return jsonError("El Excel seleccionado no existe en la carpeta configurada o no es un reporte consolidado permitido.", 400);
     }
+    activeDriveStage = "drive-download";
+    logEmailStage("drive-download", "started");
     file = await downloadDriveFile(attachmentId);
+    logEmailStage("drive-download", "ok");
     if (
       file.id !== attachmentId ||
       file.nombre !== selectedMetadata.nombre ||
@@ -260,15 +311,24 @@ export async function POST(request: Request) {
       !EXCEL_MIME_TYPES.has(file.mime_type) ||
       file.bytes.byteLength === 0 || file.bytes.byteLength > MAX_ATTACHMENT_BYTES
     ) {
+      logEmailStage("excel-validation", "failed", "downloaded-report-metadata-invalid");
       return jsonError("El archivo Excel no está disponible o excede el tamaño permitido.", 400);
     }
+    activeDriveStage = "excel-validation";
     const workbook = new ExcelJS.Workbook();
     const workbookBuffer = Buffer.from(file.bytes) as unknown as Parameters<typeof workbook.xlsx.load>[0];
     await workbook.xlsx.load(workbookBuffer);
     if (workbook.worksheets.length === 0) {
+      logEmailStage("excel-validation", "failed", "workbook-has-no-worksheets");
       return jsonError("El archivo descargado no contiene hojas Excel válidas.", 400);
     }
+    logEmailStage("excel-validation", "ok");
   } catch (error) {
+    logEmailStage(
+      activeDriveStage,
+      "failed",
+      error instanceof DriveIntegrationError ? "drive-integration-error" : "drive-or-workbook-unexpected-error",
+    );
     if (error instanceof DriveIntegrationError) {
       return jsonError("No fue posible descargar el Excel original desde Google Drive.", error.statusCode);
     }
@@ -276,9 +336,12 @@ export async function POST(request: Request) {
   }
 
   let transport;
+  logEmailStage("smtp-configuration", "started");
   try {
     transport = getTransport();
+    logEmailStage("smtp-configuration", "ok");
   } catch {
+    logEmailStage("smtp-configuration", "failed", "gmail-server-credentials-missing");
     return jsonError("El envío de correo no está configurado en el servidor.", 503);
   }
 
@@ -293,14 +356,20 @@ export async function POST(request: Request) {
     message: message.trim(),
   });
 
+  logEmailStage("upstash-reservation", "started");
   try {
     if (!(await reserveEmailSend(fingerprint))) {
+      logEmailStage("upstash-reservation", "duplicate", "duplicate-payload-already-reserved");
       return jsonError("Este mismo envío ya fue iniciado o procesado. Revisa la bandeja antes de volver a intentarlo.", 409);
     }
+    logEmailStage("upstash-reservation", "ok");
   } catch (error) {
+    const code = error instanceof EmailIdempotencyError ? error.code : "connection-failed";
+    logEmailStage("upstash-reservation", "failed", code);
     return idempotencyErrorResponse(error);
   }
 
+  logEmailStage("smtp-send", "started");
   try {
     const result = await transport.transporter.sendMail({
       from: { name: "METEOSTREAM Clima Chile", address: transport.user },
@@ -320,15 +389,18 @@ export async function POST(request: Request) {
     const expectedCount = selectedRecipients.length;
     if (result.accepted.length !== expectedCount || result.rejected.length > 0) {
       await markEmailSend(fingerprint, "uncertain").catch(() => undefined);
+      logEmailStage("smtp-send", "failed", "gmail-did-not-accept-all-recipients");
       return jsonError("Gmail no confirmó la aceptación para todos los destinatarios. Revisa la bandeja antes de reintentar.", 502);
     }
     await markEmailSend(fingerprint, "sent").catch(() => undefined);
+    logEmailStage("smtp-send", "ok");
     return Response.json(
       { sent: true, detail: `Correo aceptado por Gmail para ${expectedCount} destinatario(s).` },
       { headers: noStoreHeaders },
     );
   } catch {
     await markEmailSend(fingerprint, "uncertain").catch(() => undefined);
+    logEmailStage("smtp-send", "failed", "gmail-send-result-uncertain");
     return jsonError("No fue posible confirmar el envío con Gmail. El reintento de este mismo contenido queda bloqueado para evitar duplicados; verifica la bandeja.", 502);
   } finally {
     transport.transporter.close();
