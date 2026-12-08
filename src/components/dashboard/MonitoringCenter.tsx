@@ -392,7 +392,7 @@ export default function MonitoringCenter() {
             downloadUrl: "/api/drive/files/" + encodeURIComponent(file.id) + "/download",
             sizeBytes: typeof file.tamano_bytes === "number" ? file.tamano_bytes : null,
           };
-        }).filter((report: HistoricalReport) => /^clima_consolidado_\d{4}-\d{2}-\d{2}\.xlsx$/i.test(report.filename) && report.filename.toLowerCase() !== "maestro_umbrales_clima.xlsx");
+        }).filter((report: HistoricalReport) => /^clima_consolidado_\d{4}-\d{2}-\d{2}(?:_\d{6})?\.xlsx$/i.test(report.filename) && report.filename.toLowerCase() !== "maestro_umbrales_clima.xlsx");
         nextReports.sort(
           (left: HistoricalReport, right: HistoricalReport) =>
             Date.parse(right.generatedAt) - Date.parse(left.generatedAt),

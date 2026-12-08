@@ -89,7 +89,7 @@ function hasAuthorizedOrigin(request: Request) {
 
 function isConsolidatedReport(filename: string) {
   if (filename.toLowerCase() === "maestro_umbrales_clima.xlsx") return false;
-  const match = /^clima_consolidado_(\d{4})-(\d{2})-(\d{2})\.xlsx$/i.exec(filename);
+  const match = /^clima_consolidado_(\d{4})-(\d{2})-(\d{2})(?:_\d{6})?\.xlsx$/i.exec(filename);
   if (!match) return false;
   const date = new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === `${match[1]}-${match[2]}-${match[3]}`;
