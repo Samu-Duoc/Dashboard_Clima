@@ -76,6 +76,9 @@ export default function MonitoringCenter() {
   const [emailAdminPassword, setEmailAdminPassword] = useState("");
   const [emailAdminBusy, setEmailAdminBusy] = useState(false);
   const [emailAdminError, setEmailAdminError] = useState("");
+  const [emailSendBusy, setEmailSendBusy] = useState(false);
+  const [emailSendMessage, setEmailSendMessage] = useState("");
+  const [emailSendError, setEmailSendError] = useState("");
   const [emailRecipients, setEmailRecipients] = useState<EmailRecipient[]>([]);
   const [emailRecipientsLoading, setEmailRecipientsLoading] = useState(false);
   const [emailRecipientsError, setEmailRecipientsError] = useState("");
@@ -295,6 +298,49 @@ export default function MonitoringCenter() {
     }
   }
 
+  async function sendEmailReport() {
+    setEmailSendBusy(true);
+    setEmailSendMessage("");
+    setEmailSendError("");
+    try {
+      const response = await fetch("/api/email/send", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          recipientIds: selectedEmailRecipientIds,
+          attachmentId: selectedAttachmentId,
+          subject,
+          message: body,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const detail = typeof payload === "object" && payload !== null && "detail" in payload && typeof payload.detail === "string"
+          ? payload.detail
+          : "No fue posible enviar el correo.";
+        if (response.status === 401) {
+          setEmailAdminState("anonymous");
+          setEmailAdminExpiresAt(null);
+          setEmailRecipients([]);
+          setSelectedEmailRecipientIds([]);
+        }
+        throw new Error(detail);
+      }
+      if (typeof payload !== "object" || payload === null || !("sent" in payload) || payload.sent !== true) {
+        throw new Error("El servidor no confirmó el envío del correo.");
+      }
+      setEmailSendMessage("detail" in payload && typeof payload.detail === "string" ? payload.detail : "Correo aceptado por Gmail para los destinatarios seleccionados.");
+    } catch (error) {
+      setEmailSendError(error instanceof TypeError ? "No fue posible comunicarse con el servicio de envío." : error instanceof Error ? error.message : "No fue posible enviar el correo.");
+    } finally {
+      setEmailSendBusy(false);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     async function loadDriveReports() {
@@ -375,6 +421,9 @@ export default function MonitoringCenter() {
   const visibleReports = useMemo(() => reports.filter((report) => { if (!reportsDate) return true; const created = new Date(report.generatedAt); return !Number.isNaN(created.getTime()) && dateValue(created) === reportsDate; }), [reports, reportsDate]);
   const reportPageCount = Math.ceil(visibleReports.length / 5);
   const pageReports = visibleReports.slice((reportsPage - 1) * 5, reportsPage * 5);
+  const emailAdminSessionValid = emailAdminState === "authenticated" && emailAdminExpiresAt !== null && emailAdminExpiresAt * 1000 > Date.now();
+  const selectedAttachment = reports.find((report) => report.id === selectedAttachmentId);
+  const canSendEmail = emailAdminSessionValid && !emailSendBusy && !emailAdminBusy && selectedEmailRecipientIds.length > 0 && selectedEmailRecipientIds.every((id) => emailRecipients.some((recipient) => recipient.id === id)) && subject.trim().length > 0 && subject.length <= 200 && body.trim().length > 0 && body.length <= 20000 && Boolean(selectedAttachment) && !loadingReports && !reportsError;
 
   return (
     <div className="page monitoring-center">
@@ -408,7 +457,7 @@ export default function MonitoringCenter() {
             <span className="email-toggle-chevron">{expanded ? <ChevronUp size={19} /> : <ChevronDown size={19} />}</span>
           </button>
           {expanded && <div className="email-form">
-            <div className="email-security-note"><ShieldAlert size={19} /><span>{emailAdminState === "authenticated" ? "Sesión administrativa activa. El envío de correos continúa deshabilitado en esta etapa." : emailAdminState === "checking" ? "Verificando la sesión administrativa…" : "Inicia una sesión administrativa para consultar destinatarios activos. El envío de correos sigue deshabilitado."}</span></div>
+            <div className="email-security-note"><ShieldAlert size={19} /><span>{emailAdminState === "authenticated" ? "Sesión administrativa activa. Los destinatarios y el archivo se verificarán nuevamente antes del envío." : emailAdminState === "checking" ? "Verificando la sesión administrativa…" : "Inicia una sesión administrativa para consultar destinatarios activos."}</span></div>
             {emailAdminState === "anonymous" && <form className="email-fields" onSubmit={startEmailAdminSession}>
               <label className="email-wide"><span>Contraseña administrativa</span><input type="password" value={emailAdminPassword} onChange={(event) => setEmailAdminPassword(event.target.value)} autoComplete="current-password" maxLength={1024} required disabled={emailAdminBusy} /></label>
               <button className="primary-button full-button email-submit" type="submit" disabled={emailAdminBusy || !emailAdminPassword}>{emailAdminBusy ? "Verificando…" : "Iniciar sesión administrativa"}</button>
@@ -442,8 +491,9 @@ export default function MonitoringCenter() {
               </div>}
               <div className="attachment-preview"><div><strong>Adjunto seleccionado</strong><span>{reports.find((report) => report.id === selectedAttachmentId)?.filename ?? "Selecciona un reporte consolidado de la lista."}</span></div>{selectedAttachmentId && <a className="report-download-button" href={reports.find((report) => report.id === selectedAttachmentId)?.downloadUrl} aria-label="Descargar adjunto original" title="Descargar original"><Download size={17} /></a>}</div>
             </div>
-            <button className="primary-button full-button email-submit" type="button" disabled title="Requiere protección administrativa">Enviar correo</button>
-            <p className="email-disabled-help">El formulario se puede revisar, pero no enviará correos hasta que el backend tenga protección administrativa y SMTP privado.</p>
+            <button className="primary-button full-button email-submit" type="button" onClick={() => void sendEmailReport()} disabled={!canSendEmail}>{emailSendBusy ? "Enviando…" : "Enviar correo"}</button>
+            {emailSendMessage && <p className="email-send-message" role="status">{emailSendMessage}</p>}
+            {emailSendError && <p className="email-send-error" role="alert">{emailSendError}</p>}
           </div>}
         </article>
       </section>

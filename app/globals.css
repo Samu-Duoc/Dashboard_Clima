@@ -391,6 +391,8 @@ button { cursor: pointer; }
 .attachment-preview span { color:#52525B; font-size:11px; overflow-wrap:anywhere; }
 .attachment-preview .attachment-state { margin-left:auto; padding:4px 8px; border:1px solid #D4D4D8; border-radius:999px; white-space:nowrap; }
 .email-disabled-help { margin:-5px 0 0; color:#71717A; font-size:11px; line-height:1.5; }
+.email-send-message,.email-send-error { margin:0; padding:10px 12px; border:1px solid #BBF7D0; border-radius:8px; background:#F0FDF4; color:#166534; font-size:12px; line-height:1.5; }
+.email-send-error { border-color:#FECACA; background:#FEF2F2; color:#B91C1C; }
 @media (max-width:760px) {
   .email-fields { grid-template-columns:1fr; }
   .email-wide { grid-column:auto; }
