@@ -44,8 +44,13 @@ function idempotencyErrorResponse(error: unknown) {
     ? error.code
     : "connection-failed";
   switch (code) {
-    case "configuration-missing":
-    case "configuration-invalid":
+    case "configuration-missing-url":
+    case "configuration-missing-token":
+    case "configuration-invalid-url":
+    case "configuration-invalid-protocol":
+    case "configuration-invalid-host":
+    case "configuration-url-has-query-or-fragment":
+    case "configuration-url-has-userinfo":
       return jsonError("El control de duplicados no está configurado correctamente en el servidor.", 503);
     case "credentials-rejected":
       return jsonError("Upstash rechazó las credenciales del control de duplicados. Revisa la configuración del servidor.", 503);

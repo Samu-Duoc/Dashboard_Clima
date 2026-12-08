@@ -4,8 +4,13 @@ import { Redis } from "@upstash/redis";
 const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
 
 export type EmailIdempotencyErrorCode =
-  | "configuration-missing"
-  | "configuration-invalid"
+  | "configuration-missing-url"
+  | "configuration-missing-token"
+  | "configuration-invalid-url"
+  | "configuration-invalid-protocol"
+  | "configuration-invalid-host"
+  | "configuration-url-has-query-or-fragment"
+  | "configuration-url-has-userinfo"
   | "credentials-rejected"
   | "connection-failed"
   | "command-rejected"
@@ -25,27 +30,22 @@ function getRedisClient() {
 
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (!url || !token) throw new EmailIdempotencyError("configuration-missing");
+  if (!url) throw new EmailIdempotencyError("configuration-missing-url");
+  if (!token) throw new EmailIdempotencyError("configuration-missing-token");
 
   let parsedUrl: URL;
   try {
     parsedUrl = new URL(url);
   } catch {
-    throw new EmailIdempotencyError("configuration-invalid");
+    throw new EmailIdempotencyError("configuration-invalid-url");
   }
-  if (
-    parsedUrl.protocol !== "https:" ||
-    !parsedUrl.hostname ||
-    parsedUrl.pathname !== "/" ||
-    parsedUrl.search ||
-    parsedUrl.hash ||
-    parsedUrl.username ||
-    parsedUrl.password
-  ) {
-    throw new EmailIdempotencyError("configuration-invalid");
-  }
+  if (parsedUrl.protocol !== "https:") throw new EmailIdempotencyError("configuration-invalid-protocol");
+  if (!parsedUrl.hostname) throw new EmailIdempotencyError("configuration-invalid-host");
+  if (parsedUrl.search || parsedUrl.hash) throw new EmailIdempotencyError("configuration-url-has-query-or-fragment");
+  if (parsedUrl.username || parsedUrl.password) throw new EmailIdempotencyError("configuration-url-has-userinfo");
 
-  redisClient = new Redis({ url: parsedUrl.origin, token });
+  parsedUrl.pathname = parsedUrl.pathname.replace(/\/+$/, "");
+  redisClient = new Redis({ url: parsedUrl.toString().replace(/\/$/, ""), token });
   return redisClient;
 }
 
@@ -54,6 +54,9 @@ function classifyRedisError(error: unknown): EmailIdempotencyErrorCode {
   const message = error instanceof Error ? error.message.toLowerCase() : "";
   if (/unauthori[sz]ed|wrongpass|invalid token|authentication/.test(message)) {
     return "credentials-rejected";
+  }
+  if (/not found|unknown endpoint|invalid url/.test(message) || (error instanceof Error && error.name === "UrlError")) {
+    return "configuration-invalid-url";
   }
   if (error instanceof Error && error.name === "UpstashError") {
     return "command-rejected";
