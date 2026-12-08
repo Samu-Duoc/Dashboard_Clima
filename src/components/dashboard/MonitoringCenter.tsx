@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarDays, ChevronDown, ChevronUp, Download, FileSpreadsheet, ShieldAlert, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Download, FileSpreadsheet, ShieldAlert, UsersRound, X } from "lucide-react";
 import ExecutionSummary from "@/src/components/dashboard/ExecutionSummary";
 import LogsPage from "@/app/logs/page";
 import ExecutionsHistory from "@/src/components/dashboard/ExecutionsHistory";
@@ -430,7 +430,7 @@ export default function MonitoringCenter() {
                     </label>)}
                   </div>}
                 </div>
-                <div className="recipient-selection" aria-live="polite">{selectedEmailRecipientIds.length ? emailRecipients.filter((recipient) => selectedEmailRecipientIds.includes(recipient.id)).map((recipient) => <span className="recipient-chip" key={recipient.id}>{recipient.nombre?.trim() || recipient.email}{recipient.nombre?.trim() && <small>{recipient.email}</small>}</span>) : <small className="field-help">{emailRecipientsError || (emailRecipientsLoading ? "Consultando destinatarios…" : emailAdminState === "authenticated" ? "No hay destinatarios seleccionados." : "Inicia sesión para consultar destinatarios activos.")}</small>}</div>
+                <div className="recipient-selection" aria-live="polite">{selectedEmailRecipientIds.length ? emailRecipients.filter((recipient) => selectedEmailRecipientIds.includes(recipient.id)).map((recipient) => <span className="recipient-chip" key={recipient.id}><span className="recipient-chip-copy"><strong>{recipient.nombre?.trim() || recipient.email}</strong>{recipient.nombre?.trim() && <small>{recipient.email}</small>}</span><button type="button" onClick={() => setSelectedEmailRecipientIds((selected) => selected.filter((id) => id !== recipient.id))} aria-label={`Quitar ${recipient.nombre?.trim() || recipient.email}`} title="Quitar destinatario"><X size={13} aria-hidden="true" /></button></span>) : <small className="field-help">{emailRecipientsError || (emailRecipientsLoading ? "Consultando destinatarios…" : emailAdminState === "authenticated" ? "No hay destinatarios seleccionados." : "Inicia sesión para consultar destinatarios activos.")}</small>}</div>
               </div>
               <label className="email-wide"><span>Asunto</span><input value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
               <label className="email-wide"><span>Mensaje</span><textarea rows={6} value={body} onChange={(event) => setBody(event.target.value)} /></label>
