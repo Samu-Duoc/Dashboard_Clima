@@ -46,7 +46,7 @@ export default function HomePage() {
       setEarthquakes(earthquakeResult.datos);
       setHealth(healthResult);
       setExecutions(executionResult.datos);
-      setCheckedAt(new Date().toLocaleString("es-CL"));
+      setCheckedAt(new Date().toLocaleString("es-CL", { hourCycle: "h23" }));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Error al consultar FastAPI");
       setHealth(null);
@@ -80,7 +80,7 @@ export default function HomePage() {
     { label: "Estaciones monitoreadas", value: String(new Set(climate.map((item) => item.ciudad)).size), icon: RadioTower, tone: "cyan" },
     { label: "Sismos registrados", value: String(earthquakes.length), icon: Activity, tone: "violet" },
     { label: "Alertas detectadas", value: String(executions.reduce((sum, item) => sum + (item.alertas_detectadas ?? 0), 0)), icon: AlertTriangle, tone: "amber" },
-    { label: "Última ejecución", value: latestDate ? new Date(latestDate).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "Sin dato", icon: CloudSun, tone: "green" },
+    { label: "Última ejecución", value: latestDate ? new Date(latestDate).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short", hourCycle: "h23" }) : "Sin dato", icon: CloudSun, tone: "green" },
   ];
 
   return (
@@ -156,7 +156,7 @@ export default function HomePage() {
               {executions.slice(0, 5).map((item) => (
                 <div className="data-row" key={item.id}>
                   <span className={`severity-dot ${item.estado?.toLowerCase().includes("complet") ? "verde" : item.estado?.toLowerCase().includes("fall") ? "rojo" : "neutral"}`} />
-                  <div><strong>{item.clave_ejecucion ?? `Ejecución #${item.id}`}</strong><small>{item.estado} · {new Date(item.fecha_inicio).toLocaleString("es-CL")} · {item.estaciones_procesadas ?? 0} estaciones</small></div>
+                  <div><strong>{item.clave_ejecucion ?? `Ejecución #${item.id}`}</strong><small>{item.estado} · {new Date(item.fecha_inicio).toLocaleString("es-CL", { hourCycle: "h23" })} · {item.estaciones_procesadas ?? 0} estaciones</small></div>
                 </div>
               ))}
             </div>
@@ -169,7 +169,7 @@ export default function HomePage() {
               {earthquakes.slice(0, 5).map((item) => (
                 <div className="data-row" key={item.id}>
                   <span className={`severity-dot ${item.semaforo?.toLowerCase() ?? "neutral"}`} />
-                  <div><strong>{normalizeText(item.lugar)}</strong><small>Magnitud {item.magnitud} · {new Date(item.hora).toLocaleString("es-CL")}</small></div>
+                  <div><strong>{normalizeText(item.lugar)}</strong><small>Magnitud {item.magnitud} · {new Date(item.hora).toLocaleString("es-CL", { hourCycle: "h23" })}</small></div>
                 </div>
               ))}
             </div>

@@ -69,7 +69,7 @@ export default function ExecutionsHistory({ embedded = false }: { embedded?: boo
           <div className="table-wrap"><table className="data-table"><thead><tr><th>ID</th><th>Fecha</th><th>Estado</th><th>Estaciones</th><th>Alertas</th><th>Semáforo</th><th>Duración</th><th>Mensaje</th></tr></thead><tbody>
             {pageExecutions.map((item) => <tr key={item.id}>
               <td>{item.clave_ejecucion ?? `#${item.id}`}</td>
-              <td>{new Date(item.fecha_inicio).toLocaleString("es-CL")}</td>
+              <td>{new Date(item.fecha_inicio).toLocaleString("es-CL", { hourCycle: "h23" })}</td>
               <td><span className={`table-status ${item.estado?.toLowerCase()}`}>{item.estado}</span></td>
               <td>{item.estaciones_procesadas ?? "—"}</td>
               <td>{item.alertas_detectadas ?? "—"}</td>

@@ -89,5 +89,5 @@ export default function ExecutionSummary() {
 
 function formatDate(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Sin dato" : date.toLocaleString("es-CL");
+  return Number.isNaN(date.getTime()) ? "Sin dato" : date.toLocaleString("es-CL", { hourCycle: "h23" });
 }

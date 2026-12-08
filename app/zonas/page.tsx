@@ -92,7 +92,7 @@ export default function ZonesPage() {
         <div className="zone-content">
           {loading ? <div className="panel loading-panel">Consultando datos reales…</div> : latest ? (
             <>
-              <div className="zone-title"><div><p>ÚLTIMO REGISTRO DISPONIBLE</p><h2>{normalizeText(selected)}</h2></div><span>{new Date(latest.fecha_registro).toLocaleString("es-CL")}</span></div>
+              <div className="zone-title"><div><p>ÚLTIMO REGISTRO DISPONIBLE</p><h2>{normalizeText(selected)}</h2></div><span>{new Date(latest.fecha_registro).toLocaleString("es-CL", { hourCycle: "h23" })}</span></div>
               <section className="zone-metrics">
                 <article><div className="stat-icon amber"><Thermometer size={19} /></div><span>Temperatura</span><strong>{latest.temperatura == null ? "—" : `${latest.temperatura} °C`}</strong></article>
                 <article><div className="stat-icon cyan"><Droplets size={19} /></div><span>Humedad</span><strong>{latest.humedad == null ? "—" : `${latest.humedad} %`}</strong></article>

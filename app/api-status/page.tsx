@@ -23,11 +23,11 @@ export default function ApiStatusPage() {
       const data = await apiFetch<HealthResult>("/health");
       setLatency(Math.round(performance.now() - start));
       setResult(data);
-      setCheckedAt(new Date().toLocaleString("es-CL"));
+      setCheckedAt(new Date().toLocaleString("es-CL", { hourCycle: "h23" }));
     } catch (caught) {
       setLatency(Math.round(performance.now() - start));
       setError(caught instanceof Error ? caught.message : "No fue posible conectar con FastAPI");
-      setCheckedAt(new Date().toLocaleString("es-CL"));
+      setCheckedAt(new Date().toLocaleString("es-CL", { hourCycle: "h23" }));
     } finally {
       setLoading(false);
     }
