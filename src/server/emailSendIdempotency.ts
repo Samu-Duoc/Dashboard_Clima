@@ -13,11 +13,20 @@ export type EmailIdempotencyErrorCode =
   | "configuration-url-has-userinfo"
   | "credentials-rejected"
   | "connection-failed"
-  | "command-rejected"
+  | "command-invalid"
+  | "redis-rejected"
   | "unexpected-response";
 
+type RedisErrorDetails = {
+  redisCode?: string;
+  redisMessage?: string;
+};
+
 export class EmailIdempotencyError extends Error {
-  constructor(public readonly code: EmailIdempotencyErrorCode) {
+  constructor(
+    public readonly code: EmailIdempotencyErrorCode,
+    public readonly redisDetails?: RedisErrorDetails,
+  ) {
     super(code);
     this.name = "EmailIdempotencyError";
   }
@@ -49,17 +58,40 @@ function getRedisClient() {
   return redisClient;
 }
 
+function safeRedisErrorDetails(error: unknown): RedisErrorDetails | undefined {
+  if (!(error instanceof Error) || error.name !== "UpstashError") return undefined;
+
+  const rawMessage = error.message
+    .split(/,\s*command was:/i, 1)[0]
+    .replace(/^Command failed:\s*/i, "")
+    .trim();
+  const match = /^(ERR|NOPERM|NOAUTH|WRONGPASS|OOM|MISCONF|READONLY|BUSY|WRONGTYPE|EXECABORT|LOADING|UNAUTHORIZED)(?:\s+|:\s*)?(.*)$/i.exec(rawMessage);
+  const redisCode = match?.[1]?.toUpperCase() ?? "UPSTASH_ERROR";
+  const redisMessage = (match?.[2] || rawMessage)
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL]")
+    .replace(/Bearer\s+[^\s"'<>]+/gi, "Bearer [REDACTED]")
+    .replace(/meteostream:email-send:[a-f0-9]{64}/gi, "[IDEMPOTENCY_KEY]")
+    .replace(/[\r\n\t\0-\x1f\x7f]/g, " ")
+    .replace(/\s+/g, " ")
+    .slice(0, 180);
+  return { redisCode, redisMessage };
+}
+
 function classifyRedisError(error: unknown): EmailIdempotencyErrorCode {
   if (error instanceof EmailIdempotencyError) return error.code;
-  const message = error instanceof Error ? error.message.toLowerCase() : "";
-  if (/unauthori[sz]ed|wrongpass|invalid token|authentication/.test(message)) {
+  const details = safeRedisErrorDetails(error);
+  const message = `${details?.redisCode ?? ""} ${details?.redisMessage ?? ""}`.toLowerCase();
+  if (/unauthori[sz]ed|wrongpass|noauth|invalid token|authentication/.test(message)) {
     return "credentials-rejected";
   }
   if (/not found|unknown endpoint|invalid url/.test(message) || (error instanceof Error && error.name === "UrlError")) {
     return "configuration-invalid-url";
   }
-  if (error instanceof Error && error.name === "UpstashError") {
-    return "command-rejected";
+  if (details) {
+    if (/syntax|wrong number of arguments|unknown command|invalid expire|not an integer|invalid argument/.test(message)) {
+      return "command-invalid";
+    }
+    return "redis-rejected";
   }
   return "connection-failed";
 }
@@ -69,9 +101,14 @@ async function withRedis<T>(operation: string, callback: (client: Redis) => Prom
     return await callback(getRedisClient());
   } catch (error) {
     const code = classifyRedisError(error);
-    // Never log the exception object: SDK errors can include request details.
-    console.error("[email-idempotency] Upstash operation failed", { operation, code });
-    throw new EmailIdempotencyError(code);
+    const redisDetails = safeRedisErrorDetails(error);
+    // Never log the exception object or command: SDK errors include key/value arguments.
+    console.error("[email-idempotency] Upstash operation failed", {
+      operation,
+      code,
+      ...redisDetails,
+    });
+    throw new EmailIdempotencyError(code, redisDetails);
   }
 }
 

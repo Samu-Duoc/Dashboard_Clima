@@ -71,8 +71,10 @@ function idempotencyErrorResponse(error: unknown) {
       return jsonError("El control de duplicados no está configurado correctamente en el servidor.", 503);
     case "credentials-rejected":
       return jsonError("Upstash rechazó las credenciales del control de duplicados. Revisa la configuración del servidor.", 503);
-    case "command-rejected":
-      return jsonError("Upstash rechazó la operación de idempotencia. El correo no se envió.", 503);
+    case "command-invalid":
+      return jsonError("Upstash rechazó el formato del comando de idempotencia. El correo no se envió.", 503);
+    case "redis-rejected":
+      return jsonError("Redis rechazó la reserva de idempotencia. Revisa el código Redis en los Runtime Logs; el correo no se envió.", 503);
     case "unexpected-response":
       return jsonError("Upstash respondió en un formato inesperado. El correo no se envió.", 503);
     case "connection-failed":
