@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarDays, ChevronDown, ChevronUp, Download, FileSpreadsheet, ShieldAlert } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Download, FileSpreadsheet, ShieldAlert, UsersRound } from "lucide-react";
 import ExecutionSummary from "@/src/components/dashboard/ExecutionSummary";
 import LogsPage from "@/app/logs/page";
 import ExecutionsHistory from "@/src/components/dashboard/ExecutionsHistory";
@@ -17,6 +17,7 @@ type HistoricalReport = {
   filename: string;
   generatedAt: string;
   downloadUrl: string;
+  sizeBytes: number | null;
 };
 
 type EmailRecipient = {
@@ -68,10 +69,8 @@ async function fetchEmailRecipients(): Promise<EmailRecipient[]> {
 
 export default function MonitoringCenter() {
   const [expanded, setExpanded] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
   const [subject, setSubject] = useState("METEOSTREAM - Reporte climático y sísmico");
-  const [body, setBody] = useState("Estimado/a:\n\nAdjunto el informe solicitado de METEOSTREAM, correspondiente al período seleccionado.\n\nSaludos cordiales,\n\nSistema METEOSTREAM Clima Chile.");
+  const [body, setBody] = useState("Estimado/a:\n\nAdjunto el reporte consolidado disponible de METEOSTREAM.\n\nSaludos cordiales,\n\nSistema METEOSTREAM Clima Chile.");
   const [emailAdminState, setEmailAdminState] = useState<"checking" | "anonymous" | "authenticated">("checking");
   const [emailAdminExpiresAt, setEmailAdminExpiresAt] = useState<number | null>(null);
   const [emailAdminPassword, setEmailAdminPassword] = useState("");
@@ -81,20 +80,14 @@ export default function MonitoringCenter() {
   const [emailRecipientsLoading, setEmailRecipientsLoading] = useState(false);
   const [emailRecipientsError, setEmailRecipientsError] = useState("");
   const [selectedEmailRecipientIds, setSelectedEmailRecipientIds] = useState<string[]>([]);
+  const [recipientsOpen, setRecipientsOpen] = useState(false);
+  const [selectedAttachmentId, setSelectedAttachmentId] = useState("");
   const [reports, setReports] = useState<HistoricalReport[]>([]);
   const [reportsDate, setReportsDate] = useState("");
   const [reportsPage, setReportsPage] = useState(1);
   const [loadingReports, setLoadingReports] = useState(true);
   const [reportsError, setReportsError] = useState("");
   const reportsDatePicker = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const today = new Date();
-    const monthAgo = new Date(today);
-    monthAgo.setDate(today.getDate() - 30);
-    setFrom(dateValue(monthAgo));
-    setTo(dateValue(today));
-  }, []);
 
   useEffect(() => {
     if (!expanded) return;
@@ -340,7 +333,8 @@ export default function MonitoringCenter() {
           if (
             typeof file.id !== "string" ||
             typeof file.nombre !== "string" ||
-            typeof file.fecha_creacion !== "string"
+            typeof file.fecha_creacion !== "string" ||
+            !(file.tamano_bytes === undefined || (typeof file.tamano_bytes === "number" && Number.isSafeInteger(file.tamano_bytes) && file.tamano_bytes >= 0))
           ) {
             throw new Error("La respuesta contiene metadatos incompletos.");
           }
@@ -349,8 +343,9 @@ export default function MonitoringCenter() {
             filename: file.nombre,
             generatedAt: file.fecha_creacion,
             downloadUrl: "/api/drive/files/" + encodeURIComponent(file.id) + "/download",
+            sizeBytes: typeof file.tamano_bytes === "number" ? file.tamano_bytes : null,
           };
-        });
+        }).filter((report: HistoricalReport) => /^clima_consolidado_\d{4}-\d{2}-\d{2}\.xlsx$/i.test(report.filename) && report.filename.toLowerCase() !== "maestro_umbrales_clima.xlsx");
         nextReports.sort(
           (left: HistoricalReport, right: HistoricalReport) =>
             Date.parse(right.generatedAt) - Date.parse(left.generatedAt),
@@ -377,11 +372,6 @@ export default function MonitoringCenter() {
       active = false;
     };
   }, []);
-  function changePeriod(nextFrom: string, nextTo: string) {
-    setFrom(nextFrom);
-    setTo(nextTo);
-  }
-
   const visibleReports = useMemo(() => reports.filter((report) => { if (!reportsDate) return true; const created = new Date(report.generatedAt); return !Number.isNaN(created.getTime()) && dateValue(created) === reportsDate; }), [reports, reportsDate]);
   const reportPageCount = Math.ceil(visibleReports.length / 5);
   const pageReports = visibleReports.slice((reportsPage - 1) * 5, reportsPage * 5);
@@ -425,17 +415,33 @@ export default function MonitoringCenter() {
             </form>}
             {emailAdminError && <p className="email-disabled-help" role="alert">{emailAdminError}</p>}
             <div className="email-fields">
-              <label className="email-wide"><span>Destinatarios</span><select multiple size={Math.min(6, Math.max(2, emailRecipients.length))} disabled={emailAdminState !== "authenticated" || emailRecipientsLoading || emailRecipients.length === 0} value={selectedEmailRecipientIds} onChange={(event) => setSelectedEmailRecipientIds(Array.from(event.target.selectedOptions, (option) => option.value))} aria-label="Seleccionar destinatarios">
-                {emailRecipients.map((recipient) => <option key={recipient.id} value={recipient.id}>{recipient.nombre?.trim() || recipient.email} — {recipient.email}</option>)}
-                {emailRecipients.length === 0 && <option value="" disabled>{emailRecipientsLoading ? "Consultando destinatarios…" : emailRecipientsError || (emailAdminState === "authenticated" ? "No hay destinatarios activos disponibles." : "Inicia sesión para consultar destinatarios activos.")}</option>}
-              </select><small className="field-help">{emailRecipientsError || (emailAdminState === "authenticated" ? "Selecciona uno o varios destinatarios activos." : "La lista permanece deshabilitada hasta validar la sesión administrativa.")}</small></label>
-              <label><span>Fecha desde</span><input type="date" value={from} onChange={(event) => changePeriod(event.target.value, to)} /></label>
-              <label><span>Fecha hasta</span><input type="date" value={to} onChange={(event) => changePeriod(from, event.target.value)} /></label>
+              <div className="email-wide recipient-field">
+                <span className="recipient-field-title">Destinatarios</span>
+                <div className="recipient-picker">
+                  <button className="recipient-picker-trigger" type="button" onClick={() => setRecipientsOpen((open) => !open)} aria-expanded={recipientsOpen} aria-haspopup="listbox" disabled={emailAdminState !== "authenticated" || emailRecipientsLoading || emailRecipients.length === 0}>
+                    <UsersRound size={18} aria-hidden="true" />
+                    <span>Seleccionar destinatarios</span>
+                    <ChevronDown size={17} aria-hidden="true" />
+                  </button>
+                  {recipientsOpen && <div className="recipient-picker-menu" role="listbox" aria-multiselectable="true" aria-label="Destinatarios activos">
+                    {emailRecipients.map((recipient) => <label className="recipient-option" key={recipient.id}>
+                      <input type="checkbox" checked={selectedEmailRecipientIds.includes(recipient.id)} onChange={(event) => setSelectedEmailRecipientIds((selected) => event.target.checked ? [...selected, recipient.id] : selected.filter((id) => id !== recipient.id))} />
+                      <span><strong>{recipient.nombre?.trim() || recipient.email}</strong>{recipient.nombre?.trim() && <small>{recipient.email}</small>}</span>
+                    </label>)}
+                  </div>}
+                </div>
+                <div className="recipient-selection" aria-live="polite">{selectedEmailRecipientIds.length ? emailRecipients.filter((recipient) => selectedEmailRecipientIds.includes(recipient.id)).map((recipient) => <span className="recipient-chip" key={recipient.id}>{recipient.nombre?.trim() || recipient.email}{recipient.nombre?.trim() && <small>{recipient.email}</small>}</span>) : <small className="field-help">{emailRecipientsError || (emailRecipientsLoading ? "Consultando destinatarios…" : emailAdminState === "authenticated" ? "No hay destinatarios seleccionados." : "Inicia sesión para consultar destinatarios activos.")}</small>}</div>
+              </div>
               <label className="email-wide"><span>Asunto</span><input value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
               <label className="email-wide"><span>Mensaje</span><textarea rows={6} value={body} onChange={(event) => setBody(event.target.value)} /></label>
             </div>
             {emailAdminState === "authenticated" && <button className="primary-button full-button" type="button" onClick={endEmailAdminSession} disabled={emailAdminBusy}>Cerrar sesión administrativa</button>}
-            <div className="attachment-block"><span className="attachment-label">Excel adjunto</span><div className="attachment-preview"><div><strong>Reporte Excel del período</strong><span>Se preparará dentro del flujo de envío, cuando esté habilitado.</span></div><span className="attachment-state">Pendiente</span></div></div>
+            <div className="attachment-block"><span className="attachment-label">Excel adjunto</span>
+              {loadingReports ? <div className="attachment-preview"><span>Consultando reportes en Google Drive…</span></div> : reportsError ? <div className="attachment-preview attachment-error" role="alert"><span>{reportsError}</span></div> : reports.length === 0 ? <div className="attachment-preview"><span>No hay reportes consolidados disponibles en Google Drive.</span></div> : <div className="attachment-report-list" role="radiogroup" aria-label="Seleccionar reporte consolidado">
+                {reports.map((report) => <label className={selectedAttachmentId === report.id ? "attachment-report selected" : "attachment-report"} key={report.id}><input type="radio" name="email-attachment" value={report.id} checked={selectedAttachmentId === report.id} onChange={() => setSelectedAttachmentId(report.id)} /><FileSpreadsheet size={18} aria-hidden="true" /><span><strong>{report.filename}</strong><small>{report.filename.match(/\d{4}-\d{2}-\d{2}/)?.[0] || new Date(report.generatedAt).toLocaleDateString("es-CL")}{report.sizeBytes !== null ? ` · ${(report.sizeBytes / 1024).toFixed(1)} KB` : ""}</small></span></label>)}
+              </div>}
+              <div className="attachment-preview"><div><strong>Adjunto seleccionado</strong><span>{reports.find((report) => report.id === selectedAttachmentId)?.filename ?? "Selecciona un reporte consolidado de la lista."}</span></div>{selectedAttachmentId && <a className="report-download-button" href={reports.find((report) => report.id === selectedAttachmentId)?.downloadUrl} aria-label="Descargar adjunto original" title="Descargar original"><Download size={17} /></a>}</div>
+            </div>
             <button className="primary-button full-button email-submit" type="button" disabled title="Requiere protección administrativa">Enviar correo</button>
             <p className="email-disabled-help">El formulario se puede revisar, pero no enviará correos hasta que el backend tenga protección administrativa y SMTP privado.</p>
           </div>}

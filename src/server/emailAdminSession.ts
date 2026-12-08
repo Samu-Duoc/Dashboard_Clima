@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const EMAIL_ADMIN_SESSION_COOKIE = "meteostream_email_admin_session";
-export const EMAIL_ADMIN_SESSION_SECONDS = 8 * 60 * 60;
+export const EMAIL_ADMIN_SESSION_SECONDS = 30 * 60;
 
 function getSessionSecret() {
   const secret = process.env.EMAIL_ADMIN_SESSION_SECRET;
