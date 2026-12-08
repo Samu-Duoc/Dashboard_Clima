@@ -416,10 +416,10 @@ button { cursor: pointer; }
 .email-fields label > input,.email-fields label > textarea,.email-fields label > select { min-height:43px; padding:10px 12px; font-size:13px; }
 .email-fields label > select:disabled { opacity:.75; color:#52525B; cursor:not-allowed; background:#F4F4F5; }
 .field-help { color:#71717A; font-size:10px; font-weight:400; }
-.recipient-field { display:grid; gap:7px; }
+.recipient-field { display:grid; gap:8px; padding:14px 12px 12px; border:1px solid #D4D4D8; border-radius:12px; background:#FFFFFF; }
 .recipient-field-title { color:#3F3F46; font-size:12px; font-weight:600; }
 .recipient-picker { position:relative; }
-.recipient-picker-trigger { width:100%; min-height:46px; display:flex; align-items:center; gap:11px; padding:0 13px; border:1px solid #D4D4D8; border-radius:10px; background:#FFFFFF; color:#3F3F46; text-align:left; font-size:13px; }
+.recipient-picker-trigger { width:100%; min-height:46px; display:flex; align-items:center; gap:9px; padding:0 12px; border:1px solid #D4D4D8; border-radius:10px; background:#FFFFFF; color:#626267; text-align:left; font-size:13px; font-weight:400; }
 .recipient-picker-trigger > svg:first-child { color:#155E75; }
 .recipient-picker-trigger > svg:last-child { margin-left:auto; color:#71717A; }
 .recipient-picker-trigger:disabled { cursor:not-allowed; opacity:.7; background:#F4F4F5; }
@@ -430,8 +430,10 @@ button { cursor: pointer; }
 .recipient-option > span { display:grid; gap:3px; font-weight:400; }
 .recipient-option strong { color:#27272A; font-size:12px; }
 .recipient-option small,.recipient-chip small { color:#71717A; font-size:10px; font-weight:400; }
-.recipient-selection { display:flex; flex-wrap:wrap; gap:6px; }
-.recipient-chip { display:grid; gap:2px; padding:6px 9px; border:1px solid #C9DDE2; border-radius:8px; background:#F2F8F9; color:#164E63; font-size:11px; }
+.recipient-selection { display:grid; gap:7px; padding-top:1px; }
+.recipient-chip { position:relative; display:flex; align-items:center; gap:9px; min-height:25px; padding:1px 0; color:#27272A; font-size:12px; }
+.recipient-chip::before { width:15px; height:15px; display:block; flex:0 0 15px; border-radius:50%; background:#16803D; content:"✓"; color:#FFFFFF; font-size:10px; font-weight:700; line-height:15px; text-align:center; }
+.recipient-chip small { margin-left:2px; }
 .attachment-block { display:grid; gap:8px; }
 .attachment-report-list { display:grid; gap:7px; max-height:230px; overflow-y:auto; }
 .attachment-report { display:flex !important; grid-template-columns:none !important; align-items:center !important; gap:10px !important; min-width:0; padding:10px 12px; border:1px solid #D4D4D8; border-radius:8px; background:#FFFFFF; cursor:pointer; }
