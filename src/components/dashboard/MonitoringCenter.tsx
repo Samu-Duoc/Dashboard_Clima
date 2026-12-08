@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { CalendarDays, ChevronDown, ChevronUp, Download, FileSpreadsheet, ShieldAlert } from "lucide-react";
 import ExecutionSummary from "@/src/components/dashboard/ExecutionSummary";
 import LogsPage from "@/app/logs/page";
@@ -18,12 +19,68 @@ type HistoricalReport = {
   downloadUrl: string;
 };
 
+type EmailRecipient = {
+  id: string;
+  nombre: string | null;
+  email: string;
+};
+
+async function fetchEmailRecipients(): Promise<EmailRecipient[]> {
+  const response = await fetch("/api/email/destinatarios", {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  const payload: unknown = await response.json();
+  if (!response.ok) {
+    const detail =
+      typeof payload === "object" &&
+      payload !== null &&
+      "detail" in payload &&
+      typeof payload.detail === "string"
+        ? payload.detail
+        : "No fue posible consultar los destinatarios.";
+    throw new Error(detail);
+  }
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("datos" in payload) ||
+    !Array.isArray(payload.datos)
+  ) {
+    throw new Error("La respuesta de destinatarios tiene un formato inválido.");
+  }
+  return payload.datos.map((item: unknown) => {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      !("id" in item) ||
+      typeof item.id !== "string" ||
+      !("nombre" in item) ||
+      !(item.nombre === null || typeof item.nombre === "string") ||
+      !("email" in item) ||
+      typeof item.email !== "string"
+    ) {
+      throw new Error("La respuesta contiene un destinatario inválido.");
+    }
+    return { id: item.id, nombre: item.nombre, email: item.email };
+  });
+}
+
 export default function MonitoringCenter() {
   const [expanded, setExpanded] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("METEOSTREAM - Reporte climático y sísmico");
   const [body, setBody] = useState("Estimado/a:\n\nAdjunto el informe solicitado de METEOSTREAM, correspondiente al período seleccionado.\n\nSaludos cordiales,\n\nSistema METEOSTREAM Clima Chile.");
+  const [emailAdminState, setEmailAdminState] = useState<"checking" | "anonymous" | "authenticated">("checking");
+  const [emailAdminExpiresAt, setEmailAdminExpiresAt] = useState<number | null>(null);
+  const [emailAdminPassword, setEmailAdminPassword] = useState("");
+  const [emailAdminBusy, setEmailAdminBusy] = useState(false);
+  const [emailAdminError, setEmailAdminError] = useState("");
+  const [emailRecipients, setEmailRecipients] = useState<EmailRecipient[]>([]);
+  const [emailRecipientsLoading, setEmailRecipientsLoading] = useState(false);
+  const [emailRecipientsError, setEmailRecipientsError] = useState("");
+  const [selectedEmailRecipientIds, setSelectedEmailRecipientIds] = useState<string[]>([]);
   const [reports, setReports] = useState<HistoricalReport[]>([]);
   const [reportsDate, setReportsDate] = useState("");
   const [reportsPage, setReportsPage] = useState(1);
@@ -38,6 +95,212 @@ export default function MonitoringCenter() {
     setFrom(dateValue(monthAgo));
     setTo(dateValue(today));
   }, []);
+
+  useEffect(() => {
+    if (!expanded) return;
+    let active = true;
+    async function checkEmailAdminSession() {
+      setEmailAdminState("checking");
+      setEmailAdminError("");
+      try {
+        const response = await fetch("/api/email/session", {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        const payload: unknown = await response.json();
+        const expiresAt =
+          typeof payload === "object" &&
+          payload !== null &&
+          "expiresAt" in payload &&
+          typeof payload.expiresAt === "number" &&
+          Number.isSafeInteger(payload.expiresAt)
+            ? payload.expiresAt
+            : null;
+        const authenticated =
+          response.ok &&
+          typeof payload === "object" &&
+          payload !== null &&
+          "authenticated" in payload &&
+          payload.authenticated === true &&
+          expiresAt !== null &&
+          expiresAt * 1000 > Date.now();
+        if (!active) return;
+        if (!authenticated) {
+          setEmailAdminState("anonymous");
+          setEmailAdminExpiresAt(null);
+          setEmailRecipients([]);
+          setSelectedEmailRecipientIds([]);
+          return;
+        }
+        setEmailAdminState("authenticated");
+        setEmailAdminExpiresAt(expiresAt);
+        setEmailRecipientsLoading(true);
+        try {
+          const recipients = await fetchEmailRecipients();
+          if (active) setEmailRecipients(recipients);
+        } catch (error) {
+          if (active) {
+            setEmailRecipients([]);
+            setEmailRecipientsError(
+              error instanceof Error
+                ? error.message
+                : "No fue posible consultar los destinatarios.",
+            );
+          }
+        } finally {
+          if (active) setEmailRecipientsLoading(false);
+        }
+      } catch {
+        if (active) {
+          setEmailAdminState("anonymous");
+          setEmailAdminExpiresAt(null);
+          setEmailAdminError("No se pudo verificar la sesión administrativa.");
+        }
+      }
+    }
+    void checkEmailAdminSession();
+    return () => {
+      active = false;
+    };
+  }, [expanded]);
+
+  useEffect(() => {
+    if (emailAdminState !== "authenticated" || emailAdminExpiresAt === null) return;
+    let active = true;
+    async function revalidateEmailAdminSession() {
+      try {
+        const response = await fetch("/api/email/session", {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        const payload: unknown = await response.json();
+        const valid =
+          response.ok &&
+          typeof payload === "object" &&
+          payload !== null &&
+          "authenticated" in payload &&
+          payload.authenticated === true &&
+          "expiresAt" in payload &&
+          typeof payload.expiresAt === "number" &&
+          payload.expiresAt * 1000 > Date.now();
+        if (!active) return;
+        if (!valid) {
+          setEmailAdminState("anonymous");
+          setEmailAdminExpiresAt(null);
+          setEmailRecipients([]);
+          setSelectedEmailRecipientIds([]);
+          return;
+        }
+        setEmailAdminExpiresAt(payload.expiresAt as number);
+      } catch {
+        if (active) {
+          setEmailAdminState("anonymous");
+          setEmailAdminExpiresAt(null);
+          setEmailRecipients([]);
+          setSelectedEmailRecipientIds([]);
+        }
+      }
+    }
+    const delay = Math.max(0, emailAdminExpiresAt * 1000 - Date.now());
+    const timeoutId = window.setTimeout(
+      () => void revalidateEmailAdminSession(),
+      delay,
+    );
+    const onFocus = () => void revalidateEmailAdminSession();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [emailAdminState, emailAdminExpiresAt]);
+
+  async function startEmailAdminSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setEmailAdminBusy(true);
+    setEmailAdminError("");
+    setEmailRecipientsError("");
+    try {
+      const response = await fetch("/api/email/session", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        credentials: "same-origin",
+        body: JSON.stringify({ password: emailAdminPassword }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const detail =
+          typeof payload === "object" &&
+          payload !== null &&
+          "detail" in payload &&
+          typeof payload.detail === "string"
+            ? payload.detail
+            : "No fue posible iniciar la sesión administrativa.";
+        throw new Error(detail);
+      }
+      const expiresAt =
+        typeof payload === "object" &&
+        payload !== null &&
+        "expiresAt" in payload &&
+        typeof payload.expiresAt === "number" &&
+        Number.isSafeInteger(payload.expiresAt) &&
+        payload.expiresAt * 1000 > Date.now()
+          ? payload.expiresAt
+          : null;
+      if (
+        typeof payload !== "object" ||
+        payload === null ||
+        !("authenticated" in payload) ||
+        payload.authenticated !== true ||
+        expiresAt === null
+      ) {
+        throw new Error("La respuesta de sesión administrativa es inválida.");
+      }
+      setEmailAdminPassword("");
+      setEmailAdminState("authenticated");
+      setEmailAdminExpiresAt(expiresAt);
+      setEmailRecipientsLoading(true);
+      setEmailRecipients(await fetchEmailRecipients());
+      setSelectedEmailRecipientIds([]);
+    } catch (error) {
+      setEmailAdminError(
+        error instanceof Error
+          ? error.message
+          : "No fue posible iniciar la sesión administrativa.",
+      );
+    } finally {
+      setEmailAdminPassword("");
+      setEmailRecipientsLoading(false);
+      setEmailAdminBusy(false);
+    }
+  }
+
+  async function endEmailAdminSession() {
+    setEmailAdminBusy(true);
+    setEmailAdminError("");
+    try {
+      const response = await fetch("/api/email/session", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("No fue posible cerrar la sesión.");
+      setEmailAdminState("anonymous");
+      setEmailAdminExpiresAt(null);
+      setEmailRecipients([]);
+      setSelectedEmailRecipientIds([]);
+      setEmailAdminPassword("");
+    } catch (error) {
+      setEmailAdminError(
+        error instanceof Error ? error.message : "No fue posible cerrar la sesión.",
+      );
+    } finally {
+      setEmailAdminBusy(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -155,14 +418,23 @@ export default function MonitoringCenter() {
             <span className="email-toggle-chevron">{expanded ? <ChevronUp size={19} /> : <ChevronDown size={19} />}</span>
           </button>
           {expanded && <div className="email-form">
-            <div className="email-security-note"><ShieldAlert size={19} /><span>Envío deshabilitado: no hay autenticación administrativa configurada. La consulta de destinatarios y el envío permanecen bloqueados.</span></div>
+            <div className="email-security-note"><ShieldAlert size={19} /><span>{emailAdminState === "authenticated" ? "Sesión administrativa activa. El envío de correos continúa deshabilitado en esta etapa." : emailAdminState === "checking" ? "Verificando la sesión administrativa…" : "Inicia una sesión administrativa para consultar destinatarios activos. El envío de correos sigue deshabilitado."}</span></div>
+            {emailAdminState === "anonymous" && <form className="email-fields" onSubmit={startEmailAdminSession}>
+              <label className="email-wide"><span>Contraseña administrativa</span><input type="password" value={emailAdminPassword} onChange={(event) => setEmailAdminPassword(event.target.value)} autoComplete="current-password" maxLength={1024} required disabled={emailAdminBusy} /></label>
+              <button className="primary-button full-button email-submit" type="submit" disabled={emailAdminBusy || !emailAdminPassword}>{emailAdminBusy ? "Verificando…" : "Iniciar sesión administrativa"}</button>
+            </form>}
+            {emailAdminError && <p className="email-disabled-help" role="alert">{emailAdminError}</p>}
             <div className="email-fields">
-              <label className="email-wide"><span>Destinatarios</span><select disabled aria-label="Seleccionar destinatarios"><option>Destinatarios disponibles con acceso administrativo</option></select><small className="field-help">La lista privada requiere protección administrativa.</small></label>
+              <label className="email-wide"><span>Destinatarios</span><select multiple size={Math.min(6, Math.max(2, emailRecipients.length))} disabled={emailAdminState !== "authenticated" || emailRecipientsLoading || emailRecipients.length === 0} value={selectedEmailRecipientIds} onChange={(event) => setSelectedEmailRecipientIds(Array.from(event.target.selectedOptions, (option) => option.value))} aria-label="Seleccionar destinatarios">
+                {emailRecipients.map((recipient) => <option key={recipient.id} value={recipient.id}>{recipient.nombre?.trim() || recipient.email} — {recipient.email}</option>)}
+                {emailRecipients.length === 0 && <option value="" disabled>{emailRecipientsLoading ? "Consultando destinatarios…" : emailRecipientsError || (emailAdminState === "authenticated" ? "No hay destinatarios activos disponibles." : "Inicia sesión para consultar destinatarios activos.")}</option>}
+              </select><small className="field-help">{emailRecipientsError || (emailAdminState === "authenticated" ? "Selecciona uno o varios destinatarios activos." : "La lista permanece deshabilitada hasta validar la sesión administrativa.")}</small></label>
               <label><span>Fecha desde</span><input type="date" value={from} onChange={(event) => changePeriod(event.target.value, to)} /></label>
               <label><span>Fecha hasta</span><input type="date" value={to} onChange={(event) => changePeriod(from, event.target.value)} /></label>
               <label className="email-wide"><span>Asunto</span><input value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
               <label className="email-wide"><span>Mensaje</span><textarea rows={6} value={body} onChange={(event) => setBody(event.target.value)} /></label>
             </div>
+            {emailAdminState === "authenticated" && <button className="primary-button full-button" type="button" onClick={endEmailAdminSession} disabled={emailAdminBusy}>Cerrar sesión administrativa</button>}
             <div className="attachment-block"><span className="attachment-label">Excel adjunto</span><div className="attachment-preview"><div><strong>Reporte Excel del período</strong><span>Se preparará dentro del flujo de envío, cuando esté habilitado.</span></div><span className="attachment-state">Pendiente</span></div></div>
             <button className="primary-button full-button email-submit" type="button" disabled title="Requiere protección administrativa">Enviar correo</button>
             <p className="email-disabled-help">El formulario se puede revisar, pero no enviará correos hasta que el backend tenga protección administrativa y SMTP privado.</p>
