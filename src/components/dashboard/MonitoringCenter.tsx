@@ -85,6 +85,7 @@ export default function MonitoringCenter() {
   const [selectedEmailRecipientIds, setSelectedEmailRecipientIds] = useState<string[]>([]);
   const [recipientsOpen, setRecipientsOpen] = useState(false);
   const [selectedAttachmentId, setSelectedAttachmentId] = useState("");
+  const [attachmentOpen, setAttachmentOpen] = useState(false);
   const [reports, setReports] = useState<HistoricalReport[]>([]);
   const [reportsDate, setReportsDate] = useState("");
   const [reportsPage, setReportsPage] = useState(1);
@@ -474,7 +475,7 @@ export default function MonitoringCenter() {
                   </button>
                   {recipientsOpen && <div className="recipient-picker-menu" role="listbox" aria-multiselectable="true" aria-label="Destinatarios activos">
                     {emailRecipients.map((recipient) => <label className="recipient-option" key={recipient.id}>
-                      <input type="checkbox" checked={selectedEmailRecipientIds.includes(recipient.id)} onChange={(event) => setSelectedEmailRecipientIds((selected) => event.target.checked ? [...selected, recipient.id] : selected.filter((id) => id !== recipient.id))} />
+                      <input type="checkbox" checked={selectedEmailRecipientIds.includes(recipient.id)} onChange={(event) => { setSelectedEmailRecipientIds((selected) => event.target.checked ? [...selected, recipient.id] : selected.filter((id) => id !== recipient.id)); setRecipientsOpen(false); }} />
                       <span><strong>{recipient.nombre?.trim() || recipient.email}</strong>{recipient.nombre?.trim() && <small>{recipient.email}</small>}</span>
                     </label>)}
                   </div>}
@@ -485,11 +486,23 @@ export default function MonitoringCenter() {
               <label className="email-wide"><span>Mensaje</span><textarea rows={6} value={body} onChange={(event) => setBody(event.target.value)} /></label>
             </div>
             {emailAdminState === "authenticated" && <button className="primary-button full-button" type="button" onClick={endEmailAdminSession} disabled={emailAdminBusy}>Cerrar sesión administrativa</button>}
-            <div className="attachment-block"><span className="attachment-label">Excel adjunto</span>
-              {loadingReports ? <div className="attachment-preview"><span>Consultando reportes en Google Drive…</span></div> : reportsError ? <div className="attachment-preview attachment-error" role="alert"><span>{reportsError}</span></div> : reports.length === 0 ? <div className="attachment-preview"><span>No hay reportes consolidados disponibles en Google Drive.</span></div> : <div className="attachment-report-list" role="radiogroup" aria-label="Seleccionar reporte consolidado">
-                {reports.map((report) => <label className={selectedAttachmentId === report.id ? "attachment-report selected" : "attachment-report"} key={report.id}><input type="radio" name="email-attachment" value={report.id} checked={selectedAttachmentId === report.id} onChange={() => setSelectedAttachmentId(report.id)} /><FileSpreadsheet size={18} aria-hidden="true" /><span><strong>{report.filename}</strong><small>{report.filename.match(/\d{4}-\d{2}-\d{2}/)?.[0] || new Date(report.generatedAt).toLocaleDateString("es-CL")}{report.sizeBytes !== null ? ` · ${(report.sizeBytes / 1024).toFixed(1)} KB` : ""}</small></span></label>)}
-              </div>}
-              <div className="attachment-preview"><div><strong>Adjunto seleccionado</strong><span>{reports.find((report) => report.id === selectedAttachmentId)?.filename ?? "Selecciona un reporte consolidado de la lista."}</span></div>{selectedAttachmentId && <a className="report-download-button" href={reports.find((report) => report.id === selectedAttachmentId)?.downloadUrl} aria-label="Descargar adjunto original" title="Descargar original"><Download size={17} /></a>}</div>
+            <div className="attachment-block recipient-field">
+              <span className="recipient-field-title">Excel adjunto</span>
+              <div className="recipient-picker">
+                <button className="recipient-picker-trigger" type="button" onClick={() => setAttachmentOpen((open) => !open)} aria-expanded={attachmentOpen} aria-haspopup="listbox" disabled={loadingReports || Boolean(reportsError) || reports.length === 0}>
+                  <FileSpreadsheet size={18} aria-hidden="true" />
+                  <span>{selectedAttachment?.filename ?? "Escoger reporte"}</span>
+                  <ChevronDown size={17} aria-hidden="true" />
+                </button>
+                {attachmentOpen && <div className="recipient-picker-menu" role="radiogroup" aria-label="Reportes consolidados disponibles">
+                  {reports.slice(0, 3).map((report) => <label className="recipient-option" key={report.id}>
+                    <input type="radio" name="email-attachment" value={report.id} checked={selectedAttachmentId === report.id} onChange={() => { setSelectedAttachmentId(report.id); setAttachmentOpen(false); }} />
+                    <FileSpreadsheet size={16} aria-hidden="true" />
+                    <span><strong>{report.filename}</strong><small>{report.filename.match(/\d{4}-\d{2}-\d{2}/)?.[0] || new Date(report.generatedAt).toLocaleDateString("es-CL")}{report.sizeBytes !== null ? ` · ${(report.sizeBytes / 1024).toFixed(1)} KB` : ""}</small></span>
+                  </label>)}
+                </div>}
+              </div>
+              {loadingReports ? <div className="attachment-preview"><span>Consultando reportes en Google Drive…</span></div> : reportsError ? <div className="attachment-preview attachment-error" role="alert"><span>{reportsError}</span></div> : reports.length === 0 ? <div className="attachment-preview"><span>No hay reportes consolidados disponibles en Google Drive.</span></div> : <div className="attachment-preview"><div><strong>Adjunto seleccionado</strong><span>{selectedAttachment?.filename ?? "Escoger reporte"}</span></div>{selectedAttachment && <a className="report-download-button" href={selectedAttachment.downloadUrl} aria-label={`Descargar ${selectedAttachment.filename}`} title="Descargar original"><Download size={17} /></a>}</div>}
             </div>
             <button className="primary-button full-button email-submit" type="button" onClick={() => void sendEmailReport()} disabled={!canSendEmail}>{emailSendBusy ? "Enviando…" : "Enviar correo"}</button>
             {emailSendMessage && <p className="email-send-message" role="status">{emailSendMessage}</p>}
